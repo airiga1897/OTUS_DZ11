@@ -1,0 +1,7 @@
+/pillar/lab.sls
+__pycache__/
+.terraform/
+*.tfstate*
+/.local/
+/.venv/
+/.tools/

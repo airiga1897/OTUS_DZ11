@@ -1,0 +1,5 @@
+lab:
+  edge_ip: 10.77.2.10
+  web_ip: 10.77.1.11
+  hostname: portal.example.test
+  admin_cidrs: []
