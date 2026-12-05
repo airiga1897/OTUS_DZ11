@@ -1,0 +1,9 @@
+[tool.poetry]
+name = "otus-dz11"
+version = "0.1.0"
+description = "Salt configuration lab in Yandex Cloud"
+authors = ["OTUS student"]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.12,<3.15"

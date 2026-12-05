@@ -1,0 +1,78 @@
+{% set lab = pillar['lab'] %}
+user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+events {}
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    access_log /var/log/nginx/access.log;
+    error_log /var/log/nginx/error.log;
+{% if grains.id == 'dz11-edge' %}
+    server {
+        listen 80;
+        server_name {{ lab.hostname }};
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+
+        location ~* ^/(wp-login\.php|wp-admin)(/|$) {
+            return 301 https://{{ lab.hostname }}$uri;
+        }
+
+        location ~ ^/($|articles/[a-z0-9-]+/$|wp-content/themes/otus-portal/style\.css$) {
+            gzip on;
+            gzip_min_length 512;
+            gzip_types text/css;
+            gzip_vary on;
+            proxy_pass http://{{ lab.web_ip }}$uri;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header Host {{ lab.hostname }};
+            proxy_set_header X-Forwarded-Proto http;
+            proxy_set_header Cookie "";
+            proxy_set_header Authorization "";
+            proxy_set_header Accept-Encoding "";
+            proxy_hide_header Set-Cookie;
+        }
+
+        location / { return 404; }
+    }
+{% else %}
+    map $http_x_forwarded_proto $portal_https {
+        default "";
+        https on;
+    }
+{% endif %}
+    server {
+{% if grains.id == 'dz11-edge' %}
+        listen 443 ssl;
+        server_name {{ lab.hostname }};
+        ssl_certificate /etc/nginx/portal.crt;
+        ssl_certificate_key /etc/nginx/portal.key;
+
+        location / {
+            proxy_pass http://{{ lab.web_ip }};
+            proxy_set_header Host {{ lab.hostname }};
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_cookie_flags ~.+ secure;
+        }
+{% else %}
+        listen {{ lab.web_ip }}:80;
+        server_name {{ lab.hostname }};
+        root /var/www/otus;
+        index index.php;
+
+        location / {
+            try_files $uri $uri/ /index.php?$args;
+        }
+        location ~ /\. { deny all; }
+        location = /wp-config.php { return 404; }
+        location ~ \.php$ {
+            try_files $uri =404;
+            include /etc/nginx/fastcgi.conf;
+            fastcgi_param HTTPS $portal_https if_not_empty;
+            fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        }
+{% endif %}
+    }
+}

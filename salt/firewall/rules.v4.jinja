@@ -1,0 +1,17 @@
+{% set lab = pillar['lab'] %}
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -p udp -m udp --sport 67 --dport 68 -j ACCEPT
+{% if grains.id == 'dz11-edge' %}
+{% for cidr in lab.admin_cidrs %}
+-A INPUT -s {{ cidr }} -p tcp -m multiport --dports 22,80,443 -j ACCEPT
+{% endfor %}
+-A INPUT -s {{ lab.web_ip }}/32 -p tcp -m multiport --dports 4505,4506 -j ACCEPT
+{% else %}
+-A INPUT -s {{ lab.edge_ip }}/32 -p tcp -m multiport --dports 22,80 -j ACCEPT
+{% endif %}
+COMMIT
